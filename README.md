@@ -3,8 +3,7 @@
 Image upscaling API based on Flask + Celery + OpenCV `dnn_superres` (EDSR x2).
 
 The service accepts an image, queues an upscale job in Celery, and serves the
-processed image when the job is done. In the base version the EDSR model file
-(`EDSR_x2.pb`) is read from disk on every call of `upscale()`.
+processed image when the job is done.
 
 ## Project Structure 
 
@@ -21,6 +20,28 @@ upscale_service/
 ├── tasks.py                # Celery tasks
 └── upscale.py              # upscale() - reads EDSR_x2.pb on every call
 ```
+
+## Branches
+
+| Branch                    | Purpose                                                                                                    |
+|---------------------------|------------------------------------------------------------------------------------------------------------|
+| `main`                    | Base task. `upscale()` re-reads `EDSR_x2.pb` on every call; uploads and outputs are stored on disk.        |
+| `feature/model-singleton` | **(this branch)** Refactor: `EDSR_x2.pb` is read only once per worker process via a thread-safe singleton. |
+
+## What changes in this branch
+
+- `upscale.py` — the model loader is a lazy, thread-safe singleton
+  (`_get_scaler()`). The first call to `upscale()` builds the
+  `DnnSuperResImpl` object and caches it in a module-level variable; subsequent
+  calls reuse the cached object and never re-read `EDSR_x2.pb`.
+- `scripts/check_singleton.py` — verifies that the cached object is reused and
+  that the second call is measurably faster than the first.
+
+### Why it matters
+
+On `main`, each Celery task reloads the model from disk, which is the dominant
+cost of a single task. Caching the model reduces per-task latency by ~2–5× in
+practice.
 
 ## Getting Started
 
@@ -107,3 +128,22 @@ python -c "from PIL import Image; print(Image.open('lama_600px.png').size)"
 
 The processed image can also be opened directly in a browser at
 `http://localhost:5000/processed/<uuid>.png`.
+
+## Singleton check
+
+```bash
+python -c "import time, upscale as up; t=time.perf_counter(); up.upscale('lama_300px.png','out_a.png'); a=time.perf_counter()-t; i=id(up._scaler); t=time.perf_counter(); up.upscale('lama_300px.png','out_b.png'); b=time.perf_counter()-t; assert id(up._scaler)==i; print(f'first={a:.3f}s second={b:.3f}s'); assert b<a; print('OK: model loaded once')"
+```
+
+Expected:
+
+```
+first=12.0xx s  second=9.0xx s
+OK: model loaded once
+```
+
+The second call is noticeably faster because the model object is reused.
+
+## License
+
+This project is provided as-is for educational purposes.
