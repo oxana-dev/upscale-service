@@ -28,7 +28,8 @@ upscale_service/
 | `main`                    | Base task. `upscale()` re-reads `EDSR_x2.pb` on every call; uploads/outputs on disk. |
 | `feature/model-singleton` | Model loaded once per worker process.                                                |
 | `feature/no-disk`         | Singleton + no image files on disk (Base64 + Redis).                                 |
-| `feature/docker`          | **(this branch)** No-disk service containerized via Docker Compose.                  |
+| `feature/docker`          | No-disk service containerized via Docker Compose.                                    |
+| `feature/tests`           | **(this branch)** No-disk + Docker **plus** the pytest suite.                        |
 
 Branches are chained: each branch contains all improvements from the branches above it.                                            |
 
@@ -132,6 +133,21 @@ OK: model loaded once
 ```
 
 The second call is noticeably faster because the model object is reused.
+
+## Tests
+
+```bash
+pytest -q
+```
+
+The suite covers:
+
+- `POST /upscale` — missing file, invalid extension, successful enqueue
+- `GET /tasks/<id>` — `pending`, `processing`, `completed`, `failed`
+- `GET /processed/<file>` — 404 when missing, 200 + PNG body when present
+
+Redis and the Celery task are mocked; no external services are required to run
+the tests.
 
 ## License
 
