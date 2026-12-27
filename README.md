@@ -23,25 +23,28 @@ upscale_service/
 
 ## Branches
 
-| Branch                    | Purpose                                                                                                    |
-|---------------------------|------------------------------------------------------------------------------------------------------------|
-| `main`                    | Base task. `upscale()` re-reads `EDSR_x2.pb` on every call; uploads and outputs are stored on disk.        |
-| `feature/model-singleton` | **(this branch)** Refactor: `EDSR_x2.pb` is read only once per worker process via a thread-safe singleton. |
+| Branch                    | Purpose                                                                                               |
+|---------------------------|-------------------------------------------------------------------------------------------------------|
+| `main`                    | Base task. `upscale()` re-reads `EDSR_x2.pb` on every call; uploads and outputs on disk.              |
+| `feature/model-singleton` | `EDSR_x2.pb` is read only once per worker process.                                                    |
+| `feature/no-disk`         | **(this branch)** Model singleton **plus** no image files on disk: Base64 upload, Redis result store. |
+                                                          |
+
+Branches are chained: each branch contains all improvements from the branches above it.
 
 ## What changes in this branch
 
-- `upscale.py` — the model loader is a lazy, thread-safe singleton
-  (`_get_scaler()`). The first call to `upscale()` builds the
-  `DnnSuperResImpl` object and caches it in a module-level variable; subsequent
-  calls reuse the cached object and never re-read `EDSR_x2.pb`.
-- `scripts/check_singleton.py` — verifies that the cached object is reused and
-  that the second call is measurably faster than the first.
-
-### Why it matters
-
-On `main`, each Celery task reloads the model from disk, which is the dominant
-cost of a single task. Caching the model reduces per-task latency by ~2–5× in
-practice.
+- **No files are written to disk.** `/upscale` reads the upload into memory and
+  sends it to Celery as a Base64 string. `tasks.py` decodes it, runs the
+  cached `DnnSuperResImpl` (from `upscale._get_scaler`), and stores the PNG
+  output as Base64 in Redis under `result:<task_id>` with a 1-hour TTL.
+  `/processed/<file>` streams the decoded bytes back.
+- **`uploads/` and `processed/` are never created or touched.**
+- **Model loaded once** — inherited from `feature/model-singleton`; the
+  singleton is `upscale._get_scaler()`, thread-safe, cached per worker
+  process.
+- **File naming** — the processed file is named after the Celery task id, so
+  the URL is always `/processed/<task_id>.png`.
 
 ## Getting Started
 
