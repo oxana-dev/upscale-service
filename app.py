@@ -1,13 +1,15 @@
-import os
-import uuid
+import base64
+import io
 
-from flask import Flask, request, jsonify, send_from_directory
-from werkzeug.utils import secure_filename
+import redis
+from flask import Flask, jsonify, request, send_file
 
-from tasks import upscale_task, UPLOAD_DIR, PROCESSED_DIR
+from tasks import REDIS_URL, upscale_task
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024  # 16 MB
+
+redis_client = redis.from_url(REDIS_URL)
 
 ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "bmp"}
 
@@ -25,12 +27,10 @@ def upscale_route():
     if file.filename == "" or not _allowed(file.filename):
         return jsonify({"error": "Invalid file"}), 400
 
-    safe_name = secure_filename(file.filename)
-    in_name = f"{uuid.uuid4().hex}_{safe_name}"
-    input_path = os.path.join(UPLOAD_DIR, in_name)
-    file.save(input_path)
+    image_bytes = file.read()
+    image_b64 = base64.b64encode(image_bytes).decode("utf-8")
 
-    task = upscale_task.delay(input_path, safe_name)
+    task = upscale_task.delay(image_b64, file.filename)
     return jsonify({"task_id": task.id}), 202
 
 
@@ -62,7 +62,18 @@ def task_status(task_id):
 
 @app.route("/processed/<path:filename>", methods=["GET"])
 def get_processed(filename):
-    return send_from_directory(PROCESSED_DIR, filename, as_attachment=False)
+    task_id = filename.rsplit(".", 1)[0]
+    out_b64 = redis_client.get(f"result:{task_id}")
+    if out_b64 is None:
+        return jsonify({"error": "File not found or expired"}), 404
+
+    out_bytes = base64.b64decode(out_b64)
+    return send_file(
+        io.BytesIO(out_bytes),
+        mimetype="image/png",
+        as_attachment=False,
+        download_name=filename,
+    )
 
 
 if __name__ == "__main__":
