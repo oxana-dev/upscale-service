@@ -1,2 +1,13 @@
-numpy==2.3.2
+# model dependencies
+numpy==1.26.4; python_version < "3.13"
+numpy>=2.3.2; python_version >= "3.13"
 opencv-contrib-python==4.10.0.84
+
+# service dependencies
+flask==3.0.0
+celery==5.3.6
+redis==8.2.1
+gunicorn==21.2.0
+pytest==7.4.3
+requests==2.31.0
+pillow==13.0.0
