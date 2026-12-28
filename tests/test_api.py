@@ -69,7 +69,7 @@ def test_upscale_returns_task_id(client):
 )
 def test_task_non_terminal_states(client, state, expected_status, http):
     c, _ = client
-    with patch("tasks.upscale_task.AsyncResult") as ar:
+    with patch("tasks.celery_app.AsyncResult") as ar:
         ar.return_value = MagicMock(state=state)
         r = c.get("/tasks/abc")
     assert r.status_code == http
@@ -78,7 +78,7 @@ def test_task_non_terminal_states(client, state, expected_status, http):
 
 def test_task_completed(client):
     c, _ = client
-    with patch("tasks.upscale_task.AsyncResult") as ar:
+    with patch("tasks.celery_app.AsyncResult") as ar:
         inst = MagicMock(state="SUCCESS")
         inst.result = {"file": "abc.png", "original": "lama.png"}
         ar.return_value = inst
@@ -92,7 +92,7 @@ def test_task_completed(client):
 
 def test_task_failed(client):
     c, _ = client
-    with patch("tasks.upscale_task.AsyncResult") as ar:
+    with patch("tasks.celery_app.AsyncResult") as ar:
         inst = MagicMock(state="FAILURE")
         inst.info = "boom"
         ar.return_value = inst

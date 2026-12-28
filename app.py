@@ -4,7 +4,7 @@ import io
 import redis
 from flask import Flask, jsonify, request, send_file
 
-from tasks import REDIS_URL, upscale_task
+from tasks import REDIS_URL, celery_app, upscale_task
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024  # 16 MB
@@ -36,7 +36,7 @@ def upscale_route():
 
 @app.route("/tasks/<task_id>", methods=["GET"])
 def task_status(task_id):
-    task = upscale_task.AsyncResult(task_id)
+    task = celery_app.AsyncResult(task_id)
 
     if task.state == "PENDING":
         return jsonify({"task_id": task_id, "status": "pending"})
