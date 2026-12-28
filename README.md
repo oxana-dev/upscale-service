@@ -123,10 +123,10 @@ Docker it does not.
 
 ## Routes
 
-| Method | Path                | Description                                           |
-|--------|---------------------|-------------------------------------------------------|
-| POST   | `/upscale`          | multipart form field `file` -> `{ "task_id": "..." }` |
-| GET    | `/tasks/<task_id>`  | task status, plus `file` and `url` when completed     |
+| Method | Path                   | Description                                           |
+|--------|------------------------|-------------------------------------------------------|
+| POST   | `/upscale`             | multipart form field `file` -> `{ "task_id": "..." }` |
+| GET    | `/tasks/<task_id>`     | task status, plus `file` and `url` when completed     |
 | GET    | `/processed/<file>` | returns the processed image                           |
 
 Task states returned by `/tasks/<task_id>`:
@@ -144,11 +144,11 @@ curl -X POST -F "file=@lama_300px.png" http://localhost:5000/upscale
 # -> {"task_id": "<id>"}
 
 # 2. poll the task status until it reports "completed"
-curl http://localhost:5000/tasks/<id>
-# -> {"task_id":"<id>","status":"completed","file":"<id>.png","url":"/processed/<id>.png"}
+curl http://localhost:5000/tasks/<task_id>
+# -> {"task_id":"<task_id>","status":"completed","file":"<task_id>.png","url":"/processed/<task_id>.png"}
 
 # 3. download the processed image
-curl -o lama_600px.png http://localhost:5000/processed/<id>.png
+curl -o lama_600px.png http://localhost:5000/processed/<task_id>.png
 
 # 4. verify the result is twice as large
 python -c "from PIL import Image; print(Image.open('lama_600px.png').size)"
@@ -156,7 +156,7 @@ python -c "from PIL import Image; print(Image.open('lama_600px.png').size)"
 ```
 
 The processed image can also be opened directly in a browser at
-`http://localhost:5000/processed/<id>.png`.
+`http://localhost:5000/processed/<task_id>.png`.
 
 ## Singleton check
 
@@ -164,14 +164,19 @@ The processed image can also be opened directly in a browser at
 python check_singleton.py
 ```
 
-Expected:
+Example output (times depend on CPU, image size and OpenCV build):
 
 ```
-first=2.7xx s second=0.6xx s
+first=15.3xx s  second=11.5xx s
 OK: model loaded once
 ```
 
-The second call is noticeably faster because the model object is reused.
+The script asserts that:
+
+- the `_scaler` object is the same on both calls (`id(_scaler)` unchanged), and
+- the second call is faster than the first (`second < first`).
+
+The second call is faster because the model object is reused.
 
 ## Tests
 
