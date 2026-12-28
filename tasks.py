@@ -1,5 +1,4 @@
 import base64
-import io
 import os
 
 import cv2
@@ -7,7 +6,7 @@ import numpy as np
 import redis
 from celery import Celery
 
-from upscale import upscale
+from upscale import _get_scaler
 
 REDIS_URL = os.environ.get("REDIS_URL", "redis://localhost:6379/0")
 MODEL_PATH = os.environ.get("MODEL_PATH", "EDSR_x2.pb")
@@ -28,11 +27,6 @@ def _upscale_bytes(image_bytes: bytes) -> bytes:
     arr = np.frombuffer(image_bytes, dtype=np.uint8)
     image = cv2.imdecode(arr, cv2.IMREAD_COLOR)
 
-    tmp_in = ".__in__.png"
-    tmp_out = ".__out__.png"
-    # Upstream upscale() takes paths; write to in-memory buffers via temp files is
-    # still disk IO — so we call the singleton scaler directly.
-    from upscale import _get_scaler
     scaler = _get_scaler(MODEL_PATH)
     result = scaler.upsample(image)
     ok, encoded = cv2.imencode(".png", result)
