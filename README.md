@@ -9,16 +9,20 @@ processed image when the job is done.
 
 ```text
 upscale_service/
+├── tests/
+    └── test_api.py
 ├── .gitignore
 ├── app.py                  # Flask routes
-├── EDSR_x2.pb              # EDSR x2 model (TensorFlow .pb)
-├── lama_300px.png          # sample input image (300x300)
+├── docker-compose.yml
+├── Dockerfile
+├── EDSR_x2.pb              # EDSR model
+├── lama_300px.png          # sample image
 ├── lama_600px.png          # sample output image (600x600), produced by the service
 ├── README.md
 ├── requirements.txt
 ├── requirements-service.txt
-├── tasks.py                # Celery tasks
-└── upscale.py              # upscale() - reads EDSR_x2.pb on every call
+├── tasks.py                # Celery tasks + model singleton
+└── upscale.py              # Modified upscale function (loaded only once)
 ```
 
 ## Branches
